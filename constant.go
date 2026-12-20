@@ -48,6 +48,62 @@ const (
 	HashSha1       = Hash(0x11)
 )
 
+// hashes are all the supported hash algorithms, with their multicodec name.
+// See https://github.com/multiformats/multicodec/blob/master/table.csv
+var hashes = []struct {
+	hash Hash
+	name string
+}{
+	{HashSha2_224, "sha2-224"},
+	{HashSha2_256, "sha2-256"},
+	{HashSha2_384, "sha2-384"},
+	{HashSha2_512, "sha2-512"},
+	{HashSha3_224, "sha3-224"},
+	{HashSha3_256, "sha3-256"},
+	{HashSha3_384, "sha3-384"},
+	{HashSha3_512, "sha3-512"},
+	{HashSha512_224, "sha2-512-224"},
+	{HashSha512_256, "sha2-512-256"},
+	{HashBlake2s_256, "blake2s-256"},
+	{HashBlake2b_256, "blake2b-256"},
+	{HashBlake2b_384, "blake2b-384"},
+	{HashBlake2b_512, "blake2b-512"},
+	{HashShake_256, "shake-256"},
+	{HashKeccak_256, "keccak-256"},
+	{HashKeccak_512, "keccak-512"},
+	{HashRipemd_160, "ripemd-160"},
+	{HashMd4, "md4"},
+	{HashMd5, "md5"},
+	{HashSha1, "sha1"},
+}
+
+// Hashes returns all the hash algorithms that can be decoded, in no
+// particular order. HashUnspecified is not one of them.
+func Hashes() []Hash {
+	res := make([]Hash, len(hashes))
+	for i, known := range hashes {
+		res[i] = known.hash
+	}
+
+	return res
+}
+
+// String returns the multicodec name of the hash algorithm (e.g.
+// "sha2-256"), or its numerical value if it's not a known one.
+func (h Hash) String() string {
+	if h == HashUnspecified {
+		return "unspecified"
+	}
+
+	for _, known := range hashes {
+		if known.hash == h {
+			return known.name
+		}
+	}
+
+	return fmt.Sprintf("Hash(%#x)", uint64(h))
+}
+
 // DecodeHashAlgorithm reads and validates the expected hash algorithm
 // (for varsig types include a variable hash algorithm.)
 func DecodeHashAlgorithm(r io.ByteReader) (Hash, error) {
@@ -58,32 +114,13 @@ func DecodeHashAlgorithm(r io.ByteReader) (Hash, error) {
 
 	h := Hash(u)
 
-	switch h {
-	case HashSha2_224,
-		HashSha2_256,
-		HashSha2_384,
-		HashSha2_512,
-		HashSha3_224,
-		HashSha3_256,
-		HashSha3_384,
-		HashSha3_512,
-		HashSha512_224,
-		HashSha512_256,
-		HashBlake2s_256,
-		HashBlake2b_256,
-		HashBlake2b_384,
-		HashBlake2b_512,
-		HashShake_256,
-		HashKeccak_256,
-		HashKeccak_512,
-		HashRipemd_160,
-		HashMd4,
-		HashMd5,
-		HashSha1:
-		return h, nil
-	default:
-		return HashUnspecified, fmt.Errorf("%w: %x", ErrUnknownHash, h)
+	for _, known := range hashes {
+		if known.hash == h {
+			return h, nil
+		}
 	}
+
+	return HashUnspecified, fmt.Errorf("%w: %x", ErrUnknownHash, u)
 }
 
 // PayloadEncoding specifies the encoding of the data being (hashed and)
