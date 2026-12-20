@@ -2,6 +2,7 @@ package varsig_test
 
 import (
 	"bytes"
+	"encoding/binary"
 	"io"
 	"testing"
 
@@ -35,8 +36,42 @@ func TestDecodeHashAlgorithm(t *testing.T) {
 
 		hashAlg, err := varsig.DecodeHashAlgorithm(bytes.NewReader([]byte{0x42}))
 		require.ErrorIs(t, err, varsig.ErrUnknownHash)
+		require.ErrorContains(t, err, ": 42")
 		require.Equal(t, varsig.HashUnspecified, hashAlg)
 	})
+}
+
+func TestHashes(t *testing.T) {
+	t.Parallel()
+
+	hashes := varsig.Hashes()
+	require.Len(t, hashes, 21)
+	require.NotContains(t, hashes, varsig.HashUnspecified)
+
+	names := make(map[string]struct{})
+	for _, hash := range hashes {
+		decoded, err := varsig.DecodeHashAlgorithm(bytes.NewReader(binary.AppendUvarint(nil, uint64(hash))))
+		require.NoError(t, err)
+		require.Equal(t, hash, decoded)
+
+		require.NotContains(t, hash.String(), "Hash(")
+		names[hash.String()] = struct{}{}
+	}
+	require.Len(t, names, len(hashes), "names must be unique")
+
+	// The caller owns the result.
+	hashes[0] = varsig.HashUnspecified
+	require.NotContains(t, varsig.Hashes(), varsig.HashUnspecified)
+}
+
+func TestHashString(t *testing.T) {
+	t.Parallel()
+
+	require.Equal(t, "sha2-256", varsig.HashSha2_256.String())
+	require.Equal(t, "sha2-512-256", varsig.HashSha512_256.String())
+	require.Equal(t, "shake-256", varsig.HashShake_256.String())
+	require.Equal(t, "unspecified", varsig.HashUnspecified.String())
+	require.Equal(t, "Hash(0x42)", varsig.Hash(0x42).String())
 }
 
 func BenchmarkDecodeHashAlgorithm(b *testing.B) {
